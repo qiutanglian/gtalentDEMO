@@ -1,3 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b1120">
+<title>Git Interactive Learning｜互動式 Git 學習指南</title>
+<style>
+/* # 01. DESIGN TOKENS */
+:root{--bg:#0b1120;--panel:#111a2b;--panel2:#162238;--panel3:#1c2b43;--line:#263750;--text:#e8eef8;--muted:#93a4bd;--blue:#60a5fa;--blue2:#2563eb;--green:#4ade80;--yellow:#fbbf24;--red:#fb7185;--purple:#c4b5fd;--radius:16px;--shadow:0 18px 50px #0005}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 Inter,"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer}
+a{color:var(--blue);text-decoration:none}
+code,pre,.mono{font-family:"Cascadia Code",Consolas,monospace}
+::selection{background:#2563eb66}
+
+/* # 02. APP LAYOUT */
+.app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+.sidebar{position:fixed;inset:0 auto 0 0;width:260px;background:#0e1728;border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;z-index:20;overflow:auto}
+.brand{display:flex;align-items:center;gap:12px;padding:4px 10px 24px}
+.brand-mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#60a5fa);display:grid;place-items:center;font-size:22px;font-weight:900;color:white;box-shadow:0 8px 25px #2563eb55}
+.brand strong{display:block;font-size:15px;letter-spacing:.2px}.brand small{color:var(--muted);font-size:11px}
+.nav-label{padding:14px 12px 7px;color:#657791;font-size:10px;font-weight:800;letter-spacing:1.5px}
+.nav-item{display:flex;align-items:center;gap:11px;width:100%;border:0;background:transparent;color:#aab8cc;padding:10px 12px;border-radius:10px;text-align:left;margin:2px 0;transition:.2s}
+.nav-item:hover{background:#18263c;color:white}.nav-item.active{background:#1d3b67;color:#dbeafe;box-shadow:inset 3px 0 #60a5fa}
+.nav-icon{width:20px;text-align:center;font-size:16px}
+.sidebar-bottom{margin-top:auto;padding:16px 10px 4px;border-top:1px solid var(--line)}
+.progress-line{height:6px;background:#25344a;border-radius:9px;overflow:hidden;margin:9px 0}
+.progress-line span{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#4ade80);width:0;transition:.3s}
+.main{grid-column:2;min-width:0}
+.topbar{height:68px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 34px;position:sticky;top:0;background:#0b1120eF;backdrop-filter:blur(16px);z-index:10}
+.top-left{display:flex;align-items:center;gap:12px}.breadcrumb{font-size:13px;color:var(--muted)}.top-actions{display:flex;gap:9px;align-items:center}
+.content{max-width:1400px;margin:auto;padding:34px}
+.mobile-menu{display:none}
+.page{display:none;animation:fade .25s ease}.page.active{display:block}
+@keyframes fade{from{opacity:.3;transform:translateY(5px)}to{opacity:1;transform:none}}
+h1,h2,h3,h4,p{margin-top:0}h1{font-size:clamp(27px,4vw,39px);line-height:1.2;letter-spacing:-1px;margin-bottom:12px}h2{font-size:24px;margin-bottom:10px}h3{font-size:17px;margin-bottom:8px}p{color:#b5c2d5}
+.eyebrow{color:var(--blue);font-size:11px;letter-spacing:1.7px;font-weight:800;text-transform:uppercase;margin-bottom:10px}
+.lead{font-size:16px;color:#aab9ce;max-width:760px}
+.card{background:linear-gradient(145deg,#131f32,#101a2a);border:1px solid var(--line);border-radius:var(--radius);padding:21px;box-shadow:0 8px 25px #00000012}
+.grid{display:grid;gap:16px}.grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stat{font-size:28px;font-weight:800;letter-spacing:-1px}.muted{color:var(--muted)}.small{font-size:12px}.section-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:30px 0 14px}.section-head h2{margin:0}
+.btn{border:1px solid var(--line);border-radius:10px;padding:9px 14px;background:#1a2940;color:var(--text);font-weight:650;transition:.2s}
+.btn:hover{border-color:#4b78b5;background:#223858;transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,#2563eb,#3b82f6);border-color:#3b82f6;color:white}.btn.ghost{background:transparent}.btn.danger{color:#fecdd3;border-color:#713746;background:#351b28}
+.btn.small-btn{padding:6px 10px;font-size:12px}
+.pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:750;background:#1d3554;color:#9cc8ff;border:1px solid #294b72}
+.pill.green{background:#123325;color:#86efac;border-color:#20583d}.pill.yellow{background:#3b2c12;color:#fcd34d;border-color:#65491a}.pill.red{background:#3d1e2a;color:#fda4af;border-color:#713746}
+.callout{border:1px solid #31547b;background:#142842;border-radius:12px;padding:14px 16px;color:#c9d9ee}.callout strong{color:#dbeafe}
+.codebox{background:#080e19;border:1px solid #26364c;border-radius:12px;overflow:hidden;margin:12px 0}
+.codehead{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#111c2d;border-bottom:1px solid #26364c;color:#91a4bd;font-size:11px}
+pre{margin:0;padding:15px 17px;color:#c7e2ff;white-space:pre-wrap;overflow:auto;font-size:13px;line-height:1.75}
+.copy{border:0;background:transparent;color:#9db4d2;font-size:11px}.copy:hover{color:white}
+.lesson-list{display:grid;gap:10px}.lesson-row{display:flex;align-items:center;gap:13px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#121e30}
+.lesson-row .num{width:30px;height:30px;border-radius:9px;background:#203958;display:grid;place-items:center;color:#9cc8ff;font-weight:800}
+.lesson-row .grow{flex:1}.lesson-row p{margin:3px 0 0;font-size:12px}
+.tag{font-size:11px;color:#a8bad2}
+.two-col{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr);gap:17px}
+.diagram{display:grid;grid-template-columns:1fr 35px 1fr 35px 1fr;align-items:center;gap:6px;margin:18px 0}
+.diagram-box{padding:17px 10px;border:1px solid var(--line);border-radius:12px;text-align:center;background:#142238;min-width:0}
+.diagram-box b{display:block;font-size:13px}.diagram-box small{color:var(--muted);font-size:11px}.diagram-arrow{text-align:center;color:var(--blue);font-size:22px}
+.file-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;background:#1a2b42;border:1px solid #2b405c;border-radius:9px;font-size:12px}
+kbd{background:#273750;border:1px solid #3b506e;border-radius:5px;padding:1px 5px;color:#dbeafe;font-size:11px}
+
+/* # 03. SIMULATOR */
+.sim-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px}
+.sim-files,.sim-work{min-width:0}
+.file-list{display:grid;gap:7px;margin-top:12px}
+.file-item{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;background:#0d1726;border:1px solid #26364c;font-size:12px;cursor:pointer}
+.file-item.selected{border-color:var(--blue);background:#142a45}
+.file-item .state{margin-left:auto;font-size:10px;color:var(--yellow)}
+.editor{width:100%;min-height:190px;background:#080e19;border:1px solid #26364c;border-radius:10px;color:#d9e8fa;padding:13px;resize:vertical;font:13px/1.7 Consolas,monospace;outline:none}
+.editor:focus{border-color:#4b91e8}
+.terminal{background:#070c14;border:1px solid #27384f;border-radius:12px;overflow:hidden}
+.terminal-head{padding:9px 13px;background:#111c2c;border-bottom:1px solid #26364c;display:flex;justify-content:space-between;font-size:11px;color:#9aacc3}
+.terminal-output{height:185px;overflow:auto;padding:12px 14px;font:12px/1.7 Consolas,monospace;color:#c4d5eb;white-space:pre-wrap}
+.term-line{margin:0 0 5px}.term-command{color:#7dd3fc}.term-success{color:#86efac}.term-error{color:#fda4af}.term-muted{color:#8194ad}
+.terminal-input{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid #26364c;background:#0e1725}
+.terminal-input span{color:#4ade80;font:12px Consolas}.terminal-input input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#e2e8f0;font:12px Consolas}
+.status-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}
+.status-col{background:#0d1726;border:1px solid #26364c;border-radius:10px;padding:11px;min-height:92px}
+.status-col h4{font-size:11px;color:#a9bbd2;margin:0 0 9px}.status-file{font-size:11px;padding:5px 7px;background:#1b2b40;border-radius:6px;margin:4px 0;color:#c8d8eb}
+.commit-list{display:grid;gap:8px}.commit-item{border-left:2px solid #3b82f6;padding:2px 0 8px 13px;position:relative}.commit-item:before{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:#60a5fa;left:-5px;top:5px}.commit-item b{font-size:12px}.commit-item small{display:block;color:var(--muted);font-size:10px}
+.branch-pill{display:inline-flex;padding:4px 8px;background:#183b32;border:1px solid #28634d;border-radius:99px;color:#86efac;font-size:10px;margin:3px}
+.sim-toolbar{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.quiz-option{display:block;width:100%;text-align:left;padding:12px;border:1px solid var(--line);border-radius:10px;background:#111d2e;color:var(--text);margin:8px 0}
+.quiz-option:hover{border-color:var(--blue)}.quiz-option.correct{border-color:#22c55e;background:#123325}.quiz-option.wrong{border-color:#fb7185;background:#3a1c29}
+.progress-track{height:8px;background:#26364c;border-radius:9px;overflow:hidden}.progress-track span{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#4ade80);width:0}
+
+/* # 04. RESPONSIVE */
+@media(max-width:1100px){.grid-4{grid-template-columns:repeat(2,1fr)}.sim-layout{grid-template-columns:190px minmax(0,1fr)}}
+@media(max-width:800px){.app{display:block}.sidebar{transform:translateX(-100%);transition:.25s;width:270px;box-shadow:var(--shadow)}.sidebar.open{transform:translateX(0)}.main{display:block}.mobile-menu{display:inline-flex}.topbar{padding:0 17px}.content{padding:24px 17px}.grid-3{grid-template-columns:repeat(2,1fr)}.two-col{grid-template-columns:1fr}.sim-layout{grid-template-columns:1fr}.sim-files{order:2}.sim-work{order:1}}
+@media(max-width:560px){.grid-2,.grid-3,.grid-4{grid-template-columns:1fr}.diagram{grid-template-columns:1fr}.diagram-arrow{transform:rotate(90deg)}.topbar{height:58px}.breadcrumb{display:none}.status-grid{grid-template-columns:1fr}.content{padding:20px 13px}.card{padding:16px}}
+</style>
+</head>
+<body>
+<div class="app">
+<!-- # 05. SIDEBAR NAVIGATION -->
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><div class="brand-mark">⑂</div><div><strong>Git 學習指南</strong><small>INTERACTIVE LEARNING</small></div></div>
+  <div class="nav-label">學習總覽</div>
+  <button class="nav-item active" data-page="dashboard"><span class="nav-icon">▦</span>學習首頁</button>
+  <div class="nav-label">基礎與指令</div>
+  <button class="nav-item" data-page="concepts"><span class="nav-icon">◈</span>Git 基礎觀念</button>
+  <button class="nav-item" data-page="setup"><span class="nav-icon">⚙</span>安裝與環境設定</button>
+  <button class="nav-item" data-page="commands"><span class="nav-icon">⌘</span>Git 指令教學</button>
+  <div class="nav-label">實際操作</div>
+  <button class="nav-item" data-page="simulator"><span class="nav-icon">▣</span>互動式模擬器 <span class="pill" style="margin-left:auto">核心</span></button>
+  <button class="nav-item" data-page="branches"><span class="nav-icon">⑂</span>分支與團隊協作</button>
+  <button class="nav-item" data-page="github"><span class="nav-icon">◉</span>GitHub 實戰</button>
+  <div class="nav-label">檢查學習成果</div>
+  <button class="nav-item" data-page="quiz"><span class="nav-icon">✓</span>知識測驗</button>
+  <div class="sidebar-bottom">
+    <div style="display:flex;justify-content:space-between;font-size:11px"><span class="muted">整體學習進度</span><b id="sidePercent">0%</b></div>
+    <div class="progress-line"><span id="sideProgress"></span></div>
+    <div class="small muted">進度會自動儲存在此瀏覽器</div>
+  </div>
+</aside>
+
+<!-- # 06. MAIN HEADER -->
+<main class="main">
+<header class="topbar">
+  <div class="top-left"><button class="btn ghost mobile-menu" id="menuBtn">☰</button><span class="breadcrumb">學習平台　/　<span id="crumb">學習首頁</span></span></div>
+  <div class="top-actions"><span class="pill green">● 純前端學習環境</span><button class="btn small-btn" id="resetProgress">重設進度</button></div>
+</header>
+<div class="content">
+
+<!-- # 07. DASHBOARD PAGE -->
+<section class="page active" id="page-dashboard">
+  <div class="eyebrow">WELCOME TO GIT LEARNING</div>
+  <h1>掌握版本控制，<br><span style="color:var(--blue)">從 Git 開始。</span></h1>
+  <p class="lead">從第一個 Repository 到多人協作，透過清楚的觀念、指令範例與可操作的模擬器，逐步建立你的 Git 工作能力。</p>
+  <div class="grid grid-3" style="margin:26px 0">
+    <div class="card"><div class="muted small">學習單元</div><div class="stat">8 <span class="muted" style="font-size:14px">個模組</span></div><div class="small muted">從基礎到實戰</div></div>
+    <div class="card"><div class="muted small">指令參考</div><div class="stat">25<span class="muted" style="font-size:14px">+</span></div><div class="small muted">常用與進階 Git 指令</div></div>
+    <div class="card"><div class="muted small">目前學習進度</div><div class="stat" id="dashPercent">0%</div><div class="progress-track" style="margin-top:10px"><span id="dashProgress"></span></div></div>
+  </div>
+  <div class="two-col">
+    <div class="card">
+      <div class="section-head" style="margin:0 0 15px"><h2>建議學習路線</h2><span class="pill">BEGINNER</span></div>
+      <div class="lesson-list">
+        <div class="lesson-row"><span class="num">01</span><div class="grow"><b>認識 Git 與版本控制</b><p>先理解 Git 解決什麼問題。</p></div><button class="btn small-btn" data-go="concepts">開始</button></div>
+        <div class="lesson-row"><span class="num">02</span><div class="grow"><b>安裝與基本設定</b><p>準備本機 Git 開發環境。</p></div><button class="btn small-btn" data-go="setup">開始</button></div>
+        <div class="lesson-row"><span class="num">03</span><div class="grow"><b>常用指令與版本提交</b><p>熟悉 add、commit、status。</p></div><button class="btn small-btn" data-go="commands">開始</button></div>
+        <div class="lesson-row"><span class="num">04</span><div class="grow"><b>親手操作 Git 模擬器</b><p>編輯檔案並觀察狀態改變。</p></div><button class="btn primary small-btn" data-go="simulator">進入模擬器</button></div>
+        <div class="lesson-row"><span class="num">05</span><div class="grow"><b>GitHub 與團隊協作</b><p>理解遠端儲存庫及 Pull Request。</p></div><button class="btn small-btn" data-go="github">開始</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Git 的核心流程</h2><p class="small">程式碼從工作目錄，經過暫存與提交，形成可追蹤的版本歷史。</p>
+      <div class="diagram" style="grid-template-columns:1fr;gap:5px">
+        <div class="diagram-box"><b>Working Directory</b><small>工作目錄：編輯檔案</small></div>
+        <div class="diagram-arrow">↓　<small>git add</small></div>
+        <div class="diagram-box"><b>Staging Area</b><small>暫存區：挑選要提交的內容</small></div>
+        <div class="diagram-arrow">↓　<small>git commit</small></div>
+        <div class="diagram-box"><b>Local Repository</b><small>本地儲存庫：保存版本</small></div>
+        <div class="diagram-arrow">↓　<small>git push</small></div>
+        <div class="diagram-box"><b>Remote Repository</b><small>遠端儲存庫：與團隊共享</small></div>
+      </div>
+      <div class="callout small">記住：<strong>git add 不等於 commit，commit 也不等於 push。</strong></div>
+    </div>
+  </div>
+</section>
+
+<!-- # 08. CONCEPTS PAGE -->
+<section class="page" id="page-concepts">
+  <div class="eyebrow">01 / FUNDAMENTALS</div><h1>Git 基礎觀念</h1><p class="lead">先理解版本控制的目的，再學習指令。Git 是分散式版本控制系統，可以記錄專案變更並協助多人協作。</p>
+  <div class="grid grid-2" style="margin-top:22px">
+    <div class="card"><h3>什麼是版本控制？</h3><p>想像你不斷將檔案另存為「final_v2」、「final_v3_真的最終版」。版本控制系統會更有條理地記錄每次變更、作者與時間，並讓你回顧或還原歷史版本。</p></div>
+    <div class="card"><h3>Git 與 GitHub 有什麼不同？</h3><p><b>Git</b> 是在本機管理版本的工具；<b>GitHub</b> 是提供 Git Repository 託管、協作、議題追蹤及程式碼審查的平台。Git 不依賴 GitHub 也能運作。</p></div>
+  </div>
+  <div class="section-head"><h2>Git 四個重要區域</h2></div>
+  <div class="card">
+    <div class="diagram">
+      <div class="diagram-box"><b>Working Directory</b><small>工作目錄</small><p class="small">你正在編輯的檔案</p></div><div class="diagram-arrow">→</div>
+      <div class="diagram-box"><b>Staging Area</b><small>暫存區</small><p class="small">準備納入下一次提交</p></div><div class="diagram-arrow">→</div>
+      <div class="diagram-box"><b>Local Repository</b><small>本地儲存庫</small><p class="small">Commit 版本紀錄</p></div>
+    </div>
+    <div class="callout">遠端儲存庫（Remote Repository）通常託管在 GitHub、GitLab 等平台，透過 <code>push</code>、<code>fetch</code>、<code>pull</code> 與本機交換資料。</div>
+  </div>
+  <div class="section-head"><h2>重要名詞</h2></div>
+  <div class="grid grid-3">
+    <div class="card"><h3>Repository</h3><p class="small">儲存庫。包含專案檔案及 Git 版本資料。</p></div>
+    <div class="card"><h3>Commit</h3><p class="small">提交。將目前暫存區內容記錄成一個版本。</p></div>
+    <div class="card"><h3>Branch</h3><p class="small">分支。讓不同開發工作能平行進行。</p></div>
+    <div class="card"><h3>HEAD</h3><p class="small">目前所在位置的參照，通常指向目前分支最新提交。</p></div>
+    <div class="card"><h3>Merge</h3><p class="small">合併。將不同分支的變更整合起來。</p></div>
+    <div class="card"><h3>Conflict</h3><p class="small">衝突。Git 無法自動判斷如何整合的變更。</p></div>
+  </div>
+  <div style="margin-top:20px"><button class="btn primary" data-complete="concepts">✓ 標記本章已完成</button></div>
+</section>
+
+<!-- # 09. SETUP PAGE -->
+<section class="page" id="page-setup">
+  <div class="eyebrow">02 / INSTALLATION</div><h1>安裝與環境設定</h1><p class="lead">以下以 Windows 為例。安裝 Git 後，可使用 Git Bash、PowerShell 或 VS Code Terminal 操作。</p>
+  <div class="lesson-list" style="margin-top:22px">
+    <div class="lesson-row"><span class="num">1</span><div class="grow"><b>下載 Git for Windows</b><p>前往官方網站下載安裝程式，依照預設選項完成安裝。</p></div><a class="btn small-btn" href="https://git-scm.com/downloads" target="_blank" rel="noopener">官方下載 ↗</a></div>
+    <div class="lesson-row"><span class="num">2</span><div class="grow"><b>開啟 Git Bash</b><p>在資料夾空白處按右鍵，或從開始選單開啟 Git Bash。</p></div></div>
+    <div class="lesson-row"><span class="num">3</span><div class="grow"><b>設定使用者名稱與 Email</b><p>這些資訊會記錄在你建立的 Commit 中。</p></div></div>
+    <div class="lesson-row"><span class="num">4</span><div class="grow"><b>確認設定</b><p>使用 git config --list 檢查設定是否正確。</p></div></div>
+  </div>
+  <div class="codebox"><div class="codehead"><span>設定 Git 身分</span><button class="copy" data-copy='git config --global user.name "Your Name"\ngit config --global user.email "you@example.com"'>複製指令</button></div><pre>git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+
+# 查看目前設定
+git config --list</pre></div>
+  <div class="callout"><b>提醒：</b>Commit 作者資訊不等於 GitHub 登入驗證。連接 GitHub 時，仍需依 HTTPS Token 或 SSH Key 等方式完成驗證。</div>
+  <div style="margin-top:20px"><button class="btn primary" data-complete="setup">✓ 標記本章已完成</button></div>
+</section>
+
+<!-- # 10. COMMANDS PAGE -->
+<section class="page" id="page-commands">
+  <div class="eyebrow">03 / COMMAND REFERENCE</div><h1>Git 指令教學</h1><p class="lead">選擇指令分類，查看用途、語法、情境與範例。可以使用搜尋快速找到需要的指令。</p>
+  <div class="card" style="margin:20px 0">
+    <input id="commandSearch" placeholder="搜尋指令，例如 commit、分支、還原..." style="width:100%;background:#0b1422;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--text);outline:none">
+    <div id="commandFilters" class="sim-toolbar"></div>
+  </div>
+  <div id="commandList" class="grid grid-2"></div>
+  <div style="margin-top:20px"><button class="btn primary" data-complete="commands">✓ 標記本章已完成</button></div>
+</section>
+
+<!-- # 11. SIMULATOR PAGE -->
+<section class="page" id="page-simulator">
+  <div class="eyebrow">04 / HANDS-ON LAB</div><h1>互動式 Git 模擬器</h1><p class="lead">在瀏覽器中建立檔案、編輯內容、執行 Git 指令。觀察 Working Directory、Staging Area 與 Commit 歷史如何變化。</p>
+  <div class="callout" style="margin:18px 0"><b>模擬環境說明：</b>這裡使用 JavaScript 模擬 Git 行為，不會執行電腦上的 Git。專案狀態會自動保存在此瀏覽器的 LocalStorage。</div>
+  <div class="sim-toolbar">
+    <button class="btn primary" id="newFile">＋ 新增檔案</button><button class="btn" id="saveFile">儲存檔案內容</button><button class="btn" id="resetRepo">重置模擬專案</button><button class="btn" id="loadDemo">載入練習情境</button>
+  </div>
+  <div class="sim-layout">
+    <div class="sim-files card">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b>📁 my-project</b><span class="pill green" id="branchName">main</span></div>
+      <div class="small muted" style="margin-top:5px">檔案總管</div>
+      <div class="file-list" id="fileList"></div>
+      <div class="section-head" style="margin:20px 0 8px"><h3>分支</h3></div>
+      <div id="branchList"></div>
+      <div class="small muted" style="margin-top:14px">提示：選取檔案即可編輯內容。</div>
+    </div>
+    <div class="sim-work">
+      <div class="card" style="margin-bottom:13px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><b id="editorTitle">📝 index.html</b><span class="small muted" id="editorState">尚未修改</span></div>
+        <textarea class="editor" id="fileEditor" spellcheck="false" aria-label="檔案內容編輯器"></textarea>
+        <div class="small muted" style="margin-top:7px">編輯後請按「儲存檔案內容」，再使用 git status 查看狀態。</div>
+      </div>
+      <div class="terminal">
+        <div class="terminal-head"><span>⌘ GIT BASH — SIMULATED TERMINAL</span><button class="copy" id="clearTerminal">清除畫面</button></div>
+        <div class="terminal-output" id="terminalOutput"><div class="term-line term-muted">歡迎使用 Git 模擬器！輸入 help 查看支援指令。</div></div>
+        <div class="terminal-input"><span>user@my-project $</span><input id="terminalInput" autocomplete="off" spellcheck="false" placeholder="輸入 Git 指令，例如 git status"><button class="btn primary small-btn" id="runCommand">執行</button></div>
+      </div>
+      <div class="status-grid">
+        <div class="status-col"><h4>工作目錄 Working</h4><div id="workingStatus"></div></div>
+        <div class="status-col"><h4>暫存區 Staging</h4><div id="stagingStatus"></div></div>
+        <div class="status-col"><h4>版本庫 Committed</h4><div id="committedStatus"></div></div>
+      </div>
+      <div class="grid grid-2" style="margin-top:13px">
+        <div class="card"><h3>Commit 歷史</h3><div class="commit-list" id="commitHistory"><span class="muted small">尚無 Commit</span></div></div>
+        <div class="card"><h3>指令小抄</h3><div class="small muted">git status　查看狀態<br>git add .　全部加入暫存<br>git commit -m "訊息"　建立版本<br>git log　查看歷史<br>git branch　查看分支<br>git switch -c 名稱　建立並切換分支<br>git merge 名稱　合併分支</div></div>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:20px"><button class="btn primary" data-complete="simulator">✓ 完成模擬器練習</button></div>
+</section>
+
+<!-- # 12. BRANCHES PAGE -->
+<section class="page" id="page-branches">
+  <div class="eyebrow">05 / BRANCH & TEAMWORK</div><h1>分支與團隊協作</h1><p class="lead">分支讓開發者能在不直接影響主要版本的情況下，獨立開發新功能、修正問題，再整合回主線。</p>
+  <div class="card" style="margin-top:20px">
+    <h2>常見分支工作流程</h2>
+    <div class="diagram" style="grid-template-columns:1fr">
+      <div class="diagram-box"><b>main</b><small>穩定、可發布的版本</small></div>
+      <div class="diagram-arrow">↘　建立 feature 分支</div>
+      <div class="diagram-box"><b>feature/login</b><small>開發登入功能並建立 Commit</small></div>
+      <div class="diagram-arrow">↗　Pull Request / Merge</div>
+      <div class="diagram-box"><b>main 更新</b><small>功能完成並整合</small></div>
+    </div>
+  </div>
+  <div class="grid grid-2" style="margin-top:16px">
+    <div class="card"><h3>建立與切換分支</h3><div class="codebox"><pre>git branch feature/login
+git switch feature/login
+
+# 或一次建立並切換
+git switch -c feature/login</pre></div></div>
+    <div class="card"><h3>合併分支</h3><div class="codebox"><pre># 先切回接收變更的分支
+git switch main
+
+# 合併 feature/login
+git merge feature/login</pre></div></div>
+    <div class="card"><h3>Merge Conflict 是什麼？</h3><p class="small">當兩個分支修改同一檔案中重疊的內容，Git 可能無法自動決定要保留哪個版本，便會要求開發者手動處理。</p></div>
+    <div class="card"><h3>解決衝突基本步驟</h3><p class="small">閱讀衝突標記、編輯成正確內容、移除標記、測試結果，再 git add 與 git commit 完成合併。</p></div>
+  </div>
+  <div class="callout" style="margin-top:16px">團隊常見做法：每項功能建立獨立分支，推送至遠端後建立 Pull Request，經過檢查與討論，再合併到主要分支。</div>
+  <div style="margin-top:20px"><button class="btn primary" data-complete="branches">✓ 標記本章已完成</button></div>
+</section>
+
+<!-- # 13. GITHUB PAGE -->
+<section class="page" id="page-github">
+  <div class="eyebrow">06 / GITHUB WORKFLOW</div><h1>GitHub 實戰教學</h1><p class="lead">GitHub 是遠端 Repository 託管與協作平台。以下透過一個完整流程，理解本機專案如何與遠端同步。</p>
+  <div class="grid grid-2" style="margin-top:20px">
+    <div class="card"><h3>① 建立遠端 Repository</h3><p class="small">在 GitHub 建立新的 Repository，可選擇公開或私人。若本機已經有專案，初次連接時可先建立空 Repository，避免初始歷史需要額外整合。</p></div>
+    <div class="card"><h3>② 設定遠端位置</h3><div class="codebox"><pre>git remote add origin https://github.com/帳號/專案.git
+git remote -v</pre></div></div>
+    <div class="card"><h3>③ 推送本機版本</h3><div class="codebox"><pre>git push -u origin main</pre></div><p class="small">第一次推送時，-u 會設定 upstream，之後通常可直接使用 git push。</p></div>
+    <div class="card"><h3>④ 取得遠端更新</h3><div class="codebox"><pre>git fetch origin
+git pull</pre></div><p class="small">fetch 下載遠端資料但不直接整合目前分支；pull 通常會 fetch 後再整合。</p></div>
+    <div class="card"><h3>⑤ Pull Request</h3><p class="small">將分支推送到 GitHub 後，建立 Pull Request，請團隊成員檢視程式碼、提出建議，確認後再合併。</p></div>
+    <div class="card"><h3>⑥ Fork 與 Clone</h3><p class="small">Clone 是將遠端 Repository 複製到本機；Fork 則是在 GitHub 帳號下建立另一份遠端 Repository 副本，常用於參與他人專案。</p></div>
+  </div>
+  <div class="section-head"><h2>HTTPS 與 SSH</h2></div>
+  <div class="grid grid-2">
+    <div class="card"><h3>HTTPS</h3><p class="small">使用 HTTPS URL 連線，推送時依 Git Credential Manager 或 Token 等方式驗證。</p><code class="small">https://github.com/user/repo.git</code></div>
+    <div class="card"><h3>SSH</h3><p class="small">建立 SSH Key，將公開金鑰加入 GitHub，之後透過 SSH 驗證連線。</p><code class="small">git@github.com:user/repo.git</code></div>
+  </div>
+  <div class="callout" style="margin-top:16px">本教學網站只展示 GitHub 操作流程與指令，不會要求你輸入帳號密碼、Token 或 SSH 私鑰，也不會真的連線或修改 GitHub Repository。</div>
+  <div style="margin-top:20px"><button class="btn primary" data-complete="github">✓ 標記本章已完成</button></div>
+</section>
+
+<!-- # 14. QUIZ PAGE -->
+<section class="page" id="page-quiz">
+  <div class="eyebrow">07 / KNOWLEDGE CHECK</div><h1>知識測驗</h1><p class="lead">用幾道情境題確認你是否理解 Git 的核心觀念。選擇答案後會立即顯示解析。</p>
+  <div class="card" style="margin-top:20px" id="quizCard">
+    <div style="display:flex;justify-content:space-between;gap:12px"><span class="pill">GIT FUNDAMENTALS</span><span class="muted small" id="quizCount">第 1 / 8 題</span></div>
+    <div class="progress-track" style="margin:16px 0"><span id="quizProgress" style="width:12.5%"></span></div>
+    <h2 id="quizQuestion">git add 的主要用途是什麼？</h2>
+    <div id="quizOptions"></div>
+    <div id="quizFeedback" class="callout" style="display:none;margin-top:14px"></div>
+    <div style="display:flex;justify-content:space-between;margin-top:18px"><span class="muted small" id="quizScore">目前答對 0 題</span><button class="btn primary" id="nextQuestion" disabled>下一題 →</button></div>
+  </div>
+</section>
+
+<footer style="padding:35px 0 10px;color:#667991;font-size:11px;text-align:center">Git Interactive Learning · 純前端互動教學示範 · 學習資料僅儲存於目前瀏覽器</footer>
+</div>
+</main>
+</div>
+
 <script>
-  alert("你好！這是直接跳出的提示訊息。");
+/* # 15. APPLICATION DATA */
+const commandData=[
+{cat:"初始化",name:"git init",syntax:"git init",desc:"在目前資料夾建立新的 Git Repository。",when:"開始管理一個原本尚未使用 Git 的專案。",example:"mkdir my-project\ncd my-project\ngit init",result:"Initialized empty Git repository"},
+{cat:"初始化",name:"git clone",syntax:"git clone <repository-url>",desc:"將遠端 Repository 複製到本機，包含版本歷史。",when:"取得 GitHub 上既有的專案。",example:"git clone https://github.com/user/project.git",result:"Cloning into 'project'..."},
+{cat:"狀態查詢",name:"git status",syntax:"git status",desc:"查看目前分支、工作目錄與暫存區的狀態。",when:"修改檔案後，想知道哪些檔案有變更。",example:"git status",result:"Changes not staged for commit"},
+{cat:"狀態查詢",name:"git log",syntax:"git log --oneline",desc:"查看 Commit 歷史紀錄。",when:"追蹤專案曾經提交的版本。",example:"git log --oneline --graph",result:"a1b2c3d Update README"},
+{cat:"狀態查詢",name:"git diff",syntax:"git diff",desc:"查看工作目錄與暫存區之間尚未暫存的差異。",when:"提交前確認實際修改內容。",example:"git diff\ngit diff --staged",result:"顯示新增、刪除或修改的行"},
+{cat:"檔案管理",name:"git add",syntax:"git add <file> / git add .",desc:"將檔案目前的內容加入 Staging Area，準備下一次 Commit。",when:"選擇這次要納入版本提交的檔案。",example:"git add index.html\ngit add .",result:"檔案已加入暫存區"},
+{cat:"檔案管理",name:"git rm",syntax:"git rm <file>",desc:"從 Git 追蹤中移除檔案，並在工作目錄刪除它。",when:"要刪除已被 Git 追蹤的檔案。",example:"git rm old-file.txt",result:"rm 'old-file.txt'"},
+{cat:"版本提交",name:"git commit",syntax:'git commit -m "message"',desc:"將 Staging Area 的內容建立成一筆 Commit。",when:"完成一個有意義的修改，想保存版本。",example:'git add .\ngit commit -m "Add login page"',result:"[main a1b2c3d] Add login page"},
+{cat:"版本提交",name:"git commit --amend",syntax:"git commit --amend",desc:"修改最近一次 Commit，常用於補上遺漏檔案或調整訊息。",when:"最近一次提交尚未分享出去，且需要修正。",example:'git commit --amend -m "Fix commit message"',result:"更新最近一次 Commit"},
+{cat:"分支管理",name:"git branch",syntax:"git branch [name]",desc:"列出、建立或刪除本機分支。",when:"查看目前分支或建立功能分支。",example:"git branch\ngit branch feature/login",result:"建立 feature/login"},
+{cat:"分支管理",name:"git switch",syntax:"git switch <branch>",desc:"切換到指定分支。",when:"從 main 切換到功能分支繼續開發。",example:"git switch feature/login\ngit switch -c feature/cart",result:"Switched to branch"},
+{cat:"分支管理",name:"git checkout",syntax:"git checkout <branch>",desc:"舊式切換分支指令，也能用於檢出檔案或 Commit。新手建議優先使用 switch 與 restore。",when:"維護既有教學或舊專案時會遇到。",example:"git checkout main",result:"Switched to branch 'main'"},
+{cat:"合併管理",name:"git merge",syntax:"git merge <branch>",desc:"將指定分支的變更整合到目前所在分支。",when:"功能分支完成，準備合併回 main。",example:"git switch main\ngit merge feature/login",result:"Merge made by the 'ort' strategy."},
+{cat:"合併管理",name:"git rebase",syntax:"git rebase <branch>",desc:"將目前分支的提交重新套用到另一個基底之上，改寫提交歷史。",when:"整理個人功能分支的提交線性歷史。",example:"git switch feature/login\ngit rebase main",result:"Successfully rebased"},
+{cat:"遠端管理",name:"git remote",syntax:"git remote -v",desc:"管理遠端 Repository 的名稱與 URL。",when:"確認本機專案連接哪個遠端 Repository。",example:"git remote add origin <url>\ngit remote -v",result:"origin  https://github.com/..."},
+{cat:"遠端管理",name:"git fetch",syntax:"git fetch <remote>",desc:"下載遠端新資料與參照，但不會自動整合到目前分支。",when:"先查看遠端是否有新提交，再決定如何整合。",example:"git fetch origin",result:"更新 origin/main"},
+{cat:"遠端管理",name:"git pull",syntax:"git pull [remote] [branch]",desc:"取得遠端更新並整合到目前分支，通常相當於 fetch 加上 merge（或依設定採 rebase）。",when:"開始工作前同步團隊最新版本。",example:"git pull origin main",result:"更新目前分支"},
+{cat:"遠端管理",name:"git push",syntax:"git push <remote> <branch>",desc:"將本機提交推送到遠端 Repository。",when:"將完成的 Commit 分享到 GitHub。",example:"git push -u origin main",result:"main -> main"},
+{cat:"暫存管理",name:"git stash",syntax:"git stash / git stash pop",desc:"暫時收起工作目錄與暫存區的修改，稍後可取回。",when:"工作做到一半，需要切換分支處理其他事情。",example:"git stash\ngit stash pop",result:"Saved working directory"},
+{cat:"版本回復",name:"git restore",syntax:"git restore <file>",desc:"還原工作目錄中尚未暫存的檔案變更。",when:"想放棄某個檔案尚未 git add 的修改。",example:"git restore index.html",result:"檔案還原至暫存區版本"},
+{cat:"版本回復",name:"git reset",syntax:"git reset [mode] <commit>",desc:"移動目前分支參照，並依模式調整暫存區或工作目錄。",when:"調整本機尚未分享的提交。",example:"git reset --soft HEAD~1\ngit reset --mixed HEAD~1",result:"HEAD moved to previous commit"},
+{cat:"版本回復",name:"git revert",syntax:"git revert <commit>",desc:"建立一個新的反向 Commit，以安全方式撤銷既有提交。",when:"已經分享出去的提交需要被撤銷。",example:"git revert a1b2c3d",result:"Revert commit created"},
+{cat:"進階操作",name:"git cherry-pick",syntax:"git cherry-pick <commit>",desc:"將指定 Commit 的變更套用到目前分支。",when:"只需要另一個分支中的某一筆修正。",example:"git cherry-pick a1b2c3d",result:"Applied commit"},
+{cat:"進階操作",name:"git tag",syntax:"git tag <tag-name>",desc:"替特定提交建立標籤，常用於標記版本發布。",when:"標記 v1.0.0 等正式版本。",example:"git tag v1.0.0\ngit push origin v1.0.0",result:"建立標籤 v1.0.0"},
+{cat:"進階操作",name:"git reflog",syntax:"git reflog",desc:"查看 HEAD 與分支參照移動的本機紀錄，可協助找回部分遺失提交。",when:"不小心 reset 或切換位置後，想找回先前狀態。",example:"git reflog",result:"顯示 HEAD@{n} 歷史"}
+];
+const categories=["全部",...new Set(commandData.map(x=>x.cat))];
+
+/* # 16. LOCAL STORAGE & PROGRESS */
+const STORE_KEY="git-learning-lab-v1";
+let completed=new Set(JSON.parse(localStorage.getItem("gitLearnCompleted")||"[]"));
+function updateProgress(){
+ const total=7, pct=Math.round(completed.size/total*100);
+ document.getElementById("sidePercent").textContent=pct+"%";
+ document.getElementById("sideProgress").style.width=pct+"%";
+ document.getElementById("dashPercent").textContent=pct+"%";
+ document.getElementById("dashProgress").style.width=pct+"%";
+}
+function markComplete(key){
+ completed.add(key);localStorage.setItem("gitLearnCompleted",JSON.stringify([...completed]));updateProgress();
+ alert("已記錄本章完成！學習進度已儲存。");
+}
+document.querySelectorAll("[data-complete]").forEach(b=>b.addEventListener("click",()=>markComplete(b.dataset.complete)));
+document.getElementById("resetProgress").addEventListener("click",()=>{if(confirm("確定要清除所有學習進度？")){completed.clear();localStorage.removeItem("gitLearnCompleted");updateProgress();}});
+updateProgress();
+
+/* # 17. NAVIGATION CONTROLLER */
+const pageNames={dashboard:"學習首頁",concepts:"Git 基礎觀念",setup:"安裝與環境設定",commands:"Git 指令教學",simulator:"互動式模擬器",branches:"分支與團隊協作",github:"GitHub 實戰",quiz:"知識測驗"};
+function showPage(name){
+ document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+name));
+ document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===name));
+ document.getElementById("crumb").textContent=pageNames[name]||"學習首頁";
+ document.getElementById("sidebar").classList.remove("open");window.scrollTo(0,0);
+}
+document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.go)));
+document.getElementById("menuBtn").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
+
+/* # 18. COMMAND REFERENCE RENDERER */
+let activeCategory="全部";
+function renderCommandFilters(){
+ const el=document.getElementById("commandFilters");el.innerHTML="";
+ categories.forEach(c=>{const b=document.createElement("button");b.className="btn small-btn "+(activeCategory===c?"primary":"");b.textContent=c;b.onclick=()=>{activeCategory=c;renderCommandFilters();renderCommands()};el.appendChild(b)});
+}
+function renderCommands(){
+ const q=document.getElementById("commandSearch").value.toLowerCase();
+ const list=commandData.filter(x=>(activeCategory==="全部"||x.cat===activeCategory)&&[x.name,x.desc,x.when,x.cat].join(" ").toLowerCase().includes(q));
+ const el=document.getElementById("commandList");el.innerHTML="";
+ list.forEach(x=>{
+  const card=document.createElement("article");card.className="card";
+  card.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px"><span class="pill">${x.cat}</span><button class="copy" data-copy="${escapeAttr(x.syntax)}">複製語法</button></div><h3 style="margin-top:12px">${x.name}</h3><p class="small">${x.desc}</p><div class="small"><b>使用時機：</b><span class="muted">${x.when}</span></div><div class="codebox"><div class="codehead"><span>範例</span><button class="copy" data-copy="${escapeAttr(x.example)}">複製</button></div><pre>${escapeHTML(x.example)}</pre></div><div class="small muted">預期結果：${x.result}</div>`;
+  el.appendChild(card);
+ });
+ if(!list.length)el.innerHTML='<div class="card muted">找不到符合的指令，請嘗試其他關鍵字。</div>';
+}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function escapeAttr(s){return escapeHTML(s).replace(/"/g,"&quot;");}
+document.getElementById("commandSearch").addEventListener("input",renderCommands);
+renderCommandFilters();renderCommands();
+
+/* # 19. CLIPBOARD CONTROLLER */
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-copy]");if(!b)return;
+ const value=b.dataset.copy;
+ try{await navigator.clipboard.writeText(value);const old=b.textContent;b.textContent="已複製 ✓";setTimeout(()=>b.textContent=old,1200)}
+ catch{alert("瀏覽器無法直接複製，請手動選取指令。")}
+});
+
+/* # 20. GIT SIMULATOR DATA MODEL */
+const starterFiles={"README.md":"# My Project\n\nWelcome to my Git learning project.\n","index.html":"<!DOCTYPE html>\n<html>\n<head>\n  <title>Hello Git</title>\n</head>\n<body>\n  <h1>Hello Git!</h1>\n</body>\n</html>\n"};
+function freshRepo(){return {initialized:true,files:{...starterFiles},staged:{},commits:[],branches:{main:[]},currentBranch:"main",selected:"index.html",remote:null};}
+let repo=loadRepo();
+function loadRepo(){try{const s=JSON.parse(localStorage.getItem(STORE_KEY));return s&&s.files?{...freshRepo(),...s}:freshRepo()}catch{return freshRepo()}}
+function saveRepo(){localStorage.setItem(STORE_KEY,JSON.stringify(repo));}
+function currentHistory(){return repo.branches[repo.currentBranch]||[]}
+function headCommit(){const h=currentHistory();return h.length?h[h.length-1]:null}
+function committedFiles(){const h=currentHistory();return h.length?h[h.length-1].snapshot:{}}
+function fileState(name){
+ const exists=Object.prototype.hasOwnProperty.call(repo.files,name),staged=Object.prototype.hasOwnProperty.call(repo.staged,name),base=committedFiles();
+ if(staged){
+  if(repo.staged[name]===null)return "staged-deleted";
+  if(!exists||repo.files[name]!==repo.staged[name])return "staged-modified";
+  return "staged";
+ }
+ if(exists&&!Object.prototype.hasOwnProperty.call(base,name))return "untracked";
+ if(exists&&base[name]!==repo.files[name])return "modified";
+ if(!exists&&Object.prototype.hasOwnProperty.call(base,name))return "deleted";
+ return "clean";
+}
+function renderRepo(){
+ const list=document.getElementById("fileList");list.innerHTML="";
+ Object.keys(repo.files).sort().forEach(name=>{
+  const state=fileState(name),item=document.createElement("div");item.className="file-item"+(repo.selected===name?" selected":"");
+  item.innerHTML=`<span>📄</span><span>${escapeHTML(name)}</span><span class="state">${({staged:"STAGED", "staged-modified":"STAGED + EDITED", "staged-deleted":"STAGED DELETE", modified:"MODIFIED",untracked:"NEW",deleted:"DELETED",clean:""}[state])}</span>`;
+  item.onclick=()=>{repo.selected=name;renderRepo()};list.appendChild(item);
+ });
+ if(!Object.keys(repo.files).length)list.innerHTML='<div class="small muted">目前沒有檔案</div>';
+ const selected=repo.selected&&repo.files[repo.selected]!==undefined?repo.selected:Object.keys(repo.files)[0]||null;
+ repo.selected=selected;
+ document.getElementById("editorTitle").textContent=selected?"📝 "+selected:"📝 尚未選取檔案";
+ document.getElementById("fileEditor").value=selected?repo.files[selected]:"";
+ document.getElementById("fileEditor").disabled=!selected;
+ document.getElementById("editorState").textContent=selected?({staged:"已加入暫存區", "staged-modified":"已暫存，之後又有新修改", "staged-deleted":"刪除已暫存", modified:"有未暫存修改",untracked:"尚未追蹤",deleted:"已刪除"}[fileState(selected)]||"已提交／無變更"):"請新增檔案";
+ document.getElementById("branchName").textContent=repo.currentBranch;
+ document.getElementById("branchList").innerHTML=Object.keys(repo.branches).map(b=>`<span class="branch-pill">${b===repo.currentBranch?"● ":""}${escapeHTML(b)}</span>`).join("");
+ const working=document.getElementById("workingStatus"),staging=document.getElementById("stagingStatus"),committed=document.getElementById("committedStatus");
+ working.innerHTML="";staging.innerHTML="";committed.innerHTML="";
+ Object.keys(repo.files).forEach(n=>{const s=fileState(n);if(["modified","untracked","staged-modified"].includes(s))working.innerHTML+=`<div class="status-file">${escapeHTML(n)} <span style="color:#fbbf24">●</span></div>`});
+ Object.keys(repo.staged).forEach(n=>staging.innerHTML+=`<div class="status-file">${escapeHTML(n)} <span style="color:#4ade80">●</span></div>`);
+ Object.keys(committedFiles()).forEach(n=>committed.innerHTML+=`<div class="status-file">${escapeHTML(n)}</div>`);
+ if(!working.innerHTML)working.innerHTML='<span class="small muted">乾淨</span>';
+ if(!staging.innerHTML)staging.innerHTML='<span class="small muted">沒有待提交內容</span>';
+ if(!committed.innerHTML)committed.innerHTML='<span class="small muted">尚無 Commit</span>';
+ const hist=document.getElementById("commitHistory");hist.innerHTML="";
+ const all=currentHistory().slice().reverse();
+ if(!all.length)hist.innerHTML='<span class="muted small">尚無 Commit</span>';
+ all.forEach(c=>{const d=document.createElement("div");d.className="commit-item";d.innerHTML=`<b>${escapeHTML(c.message)}</b><small>${c.id} · ${escapeHTML(c.branch)}</small>`;hist.appendChild(d)});
+ saveRepo();
+}
+function terminalPrint(text,type="normal"){
+ const out=document.getElementById("terminalOutput"),d=document.createElement("div");d.className="term-line "+(type==="success"?"term-success":type==="error"?"term-error":type==="muted"?"term-muted":"");d.textContent=text;out.appendChild(d);out.scrollTop=out.scrollHeight;
+}
+function statusOutput(){
+ const changes=[];
+ Object.keys(repo.files).forEach(n=>{const s=fileState(n);if(s==="modified"||s==="staged-modified")changes.push(`  modified: ${n}${s==="staged-modified"?" (已暫存後又修改)":""}`);if(s==="untracked")changes.push(`  untracked: ${n}`)});
+ Object.keys(repo.staged).forEach(n=>changes.push(`  staged:   ${n}`));
+ const base=committedFiles();Object.keys(base).filter(n=>!Object.hasOwn(repo.files,n)).forEach(n=>changes.push(`  deleted:  ${n}`));
+ if(!changes.length)return `On branch ${repo.currentBranch}\n`;
+ return `On branch ${repo.currentBranch}\nChanges:\n${changes.join("\n")}`;
+}
+function runGit(raw){
+ const input=raw.trim();if(!input)return;
+ terminalPrint("$ "+input,"command");
+ const parts=input.match(/(?:[^\s"]+|"[^"]*")+/g)||[],cmd=parts[0],args=parts.slice(1).map(x=>x.replace(/^"|"$/g,""));
+ if(cmd==="help"){terminalPrint("支援指令：help、git init、git status、git add <file|.>、git commit -m \"message\"、git log、git branch、git switch <name>、git switch -c <name>、git merge <name>、git diff、git restore <file>、git rm <file>、git remote -v、clear");return}
+ if(cmd==="clear"){document.getElementById("terminalOutput").innerHTML="";return}
+ if(cmd!=="git"){terminalPrint("模擬器僅支援 help、clear 與 git 指令。輸入 help 查看清單。","error");return}
+ const sub=args[0],rest=args.slice(1);let out="",type="success";
+ if(sub==="init"){repo.initialized=true;out="Initialized empty Git repository (simulated)."}
+ else if(sub==="status"){out=statusOutput();type="normal"}
+ else if(sub==="add"){
+  if(!rest.length){out="請指定檔案，例如 git add index.html 或 git add .";type="error"}
+  else{
+   const targets=rest[0]==="."?Object.keys(repo.files):rest;
+   let added=[];
+   targets.forEach(n=>{if(Object.hasOwn(repo.files,n)){repo.staged[n]=repo.files[n];added.push(n)}else if(Object.hasOwn(committedFiles(),n)&&!Object.hasOwn(repo.files,n)){repo.staged[n]=null;added.push(n)}});
+   if(added.length)out="已加入暫存區：\n"+added.map(n=>"  "+n).join("\n")+"\n\n注意：Staging Area 保存的是執行 git add 當下的檔案內容。";
+   else{out="找不到指定檔案。";type="error"}
+  }
+ }
+ else if(sub==="commit"){
+  const msgIndex=args.indexOf("-m"),message=msgIndex>=0?args.slice(msgIndex+1).join(" "):"";
+  if(!Object.keys(repo.staged).length){out="nothing to commit（暫存區沒有變更）";type="error"}
+  else if(!message){out='請提供提交訊息，例如 git commit -m "Add feature"';type="error"}
+  else{
+   const snapshot={...committedFiles()};
+   Object.entries(repo.staged).forEach(([n,v])=>{if(v===null)delete snapshot[n];else snapshot[n]=v});
+   const id=Math.random().toString(16).slice(2,9);
+   const commit={id,message,branch:repo.currentBranch,snapshot,time:Date.now()};
+   repo.branches[repo.currentBranch].push(commit);repo.staged={};
+   out=`[${repo.currentBranch} ${id}] ${message}\n已建立 Commit。暫存區已清空。`;
+  }
+ }
+ else if(sub==="log"){
+  const h=currentHistory().slice().reverse();out=h.length?h.map(c=>`commit ${c.id}\n    ${c.message}`).join("\n\n"):"目前尚無 Commit。";type="normal";
+ }
+ else if(sub==="branch"){
+  if(!rest.length)out=Object.keys(repo.branches).map(b=>(b===repo.currentBranch?"* ":"  ")+b).join("\n");
+  else if(rest[0]==="-d"){const n=rest[1];if(!n||n===repo.currentBranch||!repo.branches[n]){out="無法刪除指定分支。";type="error"}else{delete repo.branches[n];out=`Deleted branch ${n}.`}}
+  else{const n=rest[0];if(repo.branches[n]){out=`分支 ${n} 已存在。`;type="error"}else{repo.branches[n]=[...currentHistory()];out=`建立分支 ${n}`}}
+ }
+ else if(sub==="switch"){
+  if(rest[0]==="-c"){
+   const n=rest[1];if(!n){out="請提供分支名稱。";type="error"}else if(repo.branches[n]){out=`分支 ${n} 已存在。`;type="error"}else{repo.branches[n]=[...currentHistory()];repo.currentBranch=n;out=`Switched to a new branch '${n}'`}
+  }else{
+   const n=rest[0];if(!repo.branches[n]){out=`找不到分支 ${n}。`;type="error"}else if(Object.keys(repo.staged).length){out="請先提交或處理暫存區變更，再切換分支。";type="error"}else{repo.currentBranch=n;repo.files={...committedFiles()};out=`Switched to branch '${n}'`}
+  }
+ }
+ else if(sub==="merge"){
+  const n=rest[0];if(!n||!repo.branches[n]){out="找不到要合併的分支。";type="error"}
+  else if(n===repo.currentBranch){out="不能將目前分支合併到自己。";type="error"}
+  else{
+   const target=repo.branches[n],source=repo.branches[repo.currentBranch],base=target[target.length-1];
+   const snap={...committedFiles()};const theirs=base?base.snapshot:{};
+   const ours=source.length?source[source.length-1].snapshot:{};
+   Object.entries(theirs).forEach(([k,v])=>{if(!(k in ours))delete snap[k];else if(ours[k]===v)snap[k]=v});
+   Object.entries(ours).forEach(([k,v])=>{if(!(k in theirs)||theirs[k]===v)snap[k]=v;else if(snap[k]!==v&&snap[k]!==theirs[k]){}});
+   const id=Math.random().toString(16).slice(2,9),commit={id,message:`Merge branch '${n}'`,branch:repo.currentBranch,snapshot:snap,time:Date.now()};
+   repo.branches[repo.currentBranch].push(commit);repo.files={...snap};out=`Merge 模擬完成：${n} → ${repo.currentBranch}\n提醒：此教學版使用簡化合併邏輯，未完整重現 Git 三方合併與衝突判定。`;
+  }
+ }
+ else if(sub==="diff"){
+  const diffs=[];Object.keys(repo.files).forEach(n=>{if(repo.files[n]!==committedFiles()[n])diffs.push(`modified: ${n}`)});out=diffs.length?diffs.join("\n"):"沒有尚未提交的差異。";type="normal";
+ }
+ else if(sub==="restore"){
+  const n=rest[0];if(!n){out="請指定檔案。";type="error"}else if(Object.hasOwn(committedFiles(),n)){repo.files[n]=committedFiles()[n];delete repo.staged[n];out=`已將 ${n} 還原至目前 Commit 版本。`}else{delete repo.files[n];delete repo.staged[n];out=`已移除未追蹤檔案 ${n}。`}
+ }
+ else if(sub==="rm"){
+  const n=rest[0];if(!n||!Object.hasOwn(repo.files,n)){out="找不到檔案。";type="error"}else{delete repo.files[n];repo.staged[n]=null;out=`已刪除 ${n}，刪除動作已加入暫存區。`}
+ }
+ else if(sub==="remote"){out=repo.remote||"目前尚未設定遠端 Repository。";type="normal"}
+ else{out=`目前模擬器尚未支援 git ${sub||"(空白)"}。\n請輸入 help 查看支援指令。`;type="error"}
+ terminalPrint(out,type);renderRepo();
+}
+document.getElementById("runCommand").addEventListener("click",()=>{const i=document.getElementById("terminalInput");runGit(i.value);i.value="";i.focus()});
+document.getElementById("terminalInput").addEventListener("keydown",e=>{if(e.key==="Enter"){runGit(e.target.value);e.target.value=""}});
+document.getElementById("saveFile").addEventListener("click",()=>{
+ if(!repo.selected)return;
+ const value=document.getElementById("fileEditor").value;
+ if(value!==repo.files[repo.selected]){repo.files[repo.selected]=value;terminalPrint(`已儲存 ${repo.selected}。請執行 git status 查看狀態。`,"success");renderRepo()}
+ else terminalPrint("檔案內容沒有變更。","muted");
+});
+document.getElementById("newFile").addEventListener("click",()=>{
+ const name=prompt("請輸入新檔案名稱，例如 app.js");if(!name)return;
+ if(repo.files[name]!==undefined){alert("檔案已存在");return}
+ repo.files[name]="";repo.selected=name;renderRepo();document.getElementById("fileEditor").focus();
+});
+document.getElementById("resetRepo").addEventListener("click",()=>{if(confirm("確定重置模擬專案？目前模擬檔案與 Commit 將會清除。")){repo=freshRepo();document.getElementById("terminalOutput").innerHTML="";terminalPrint("模擬專案已重置。","success");renderRepo()}});
+document.getElementById("loadDemo").addEventListener("click",()=>{
+ repo=freshRepo();repo.files["README.md"]="# Git 練習專案\n\n這是我的第一個 Git 練習。\n";repo.selected="README.md";renderRepo();terminalPrint("已載入練習情境。請試著修改 README.md，接著執行 git status、git add README.md、git commit -m \"Update README\"。","success");
+});
+document.getElementById("clearTerminal").addEventListener("click",()=>document.getElementById("terminalOutput").innerHTML="");
+renderRepo();
+
+/* # 21. QUIZ ENGINE */
+const questions=[
+{q:"git add 的主要用途是什麼？",o:["直接上傳檔案到 GitHub","將變更加入暫存區","建立新的 Commit","建立新的分支"],a:1,e:"git add 將檔案目前內容加入 Staging Area，讓它準備納入下一次 Commit。"},
+{q:"哪個指令會建立一筆新的版本紀錄？",o:["git status","git push","git commit","git branch"],a:2,e:"git commit 將暫存區內容記錄成一筆 Commit。"},
+{q:"Git 與 GitHub 的關係何者正確？",o:["兩者是完全相同的軟體","Git 必須透過 GitHub 才能使用","Git 是版本控制工具，GitHub 是協作與託管平台","GitHub 是 Git 的指令"],a:2,e:"Git 可在本機獨立運作；GitHub 提供遠端儲存庫與協作功能。"},
+{q:"想查看目前哪些檔案被修改，應使用？",o:["git status","git merge","git clone","git tag"],a:0,e:"git status 會顯示目前分支及工作目錄、暫存區的狀態。"},
+{q:"哪個指令會將本機 Commit 推送到遠端？",o:["git fetch","git push","git add","git init"],a:1,e:"git push 將本機提交推送至遠端 Repository。"},
+{q:"想建立並立即切換到 feature 分支，應使用？",o:["git switch -c feature","git merge feature","git push feature","git status feature"],a:0,e:"git switch -c <branch> 會建立新分支並切換過去。"},
+{q:"git fetch 與 git pull 的主要差異是？",o:["兩者完全相同","fetch 會刪除本機分支","fetch 取得遠端資料但不自動整合；pull 會取得並整合","pull 只會查看狀態"],a:2,e:"fetch 更新遠端追蹤資訊；pull 通常會再將取得的變更整合到目前分支。"},
+{q:"多人修改同一段程式碼造成 Git 無法自動整合時，稱為？",o:["Commit","Clone","Tag","Merge Conflict"],a:3,e:"Merge Conflict 是合併衝突，需要開發者判斷並編輯出正確內容。"}
+];
+let quizIndex=0,quizScore=0,answered=false;
+function renderQuiz(){
+ const q=questions[quizIndex];answered=false;
+ document.getElementById("quizCount").textContent=`第 ${quizIndex+1} / ${questions.length} 題`;
+ document.getElementById("quizProgress").style.width=((quizIndex+1)/questions.length*100)+"%";
+ document.getElementById("quizQuestion").textContent=q.q;
+ document.getElementById("quizFeedback").style.display="none";
+ document.getElementById("nextQuestion").disabled=true;
+ document.getElementById("nextQuestion").textContent=quizIndex===questions.length-1?"查看測驗結果":"下一題 →";
+ const opts=document.getElementById("quizOptions");opts.innerHTML="";
+ q.o.forEach((o,i)=>{const b=document.createElement("button");b.className="quiz-option";b.textContent=String.fromCharCode(65+i)+". "+o;b.onclick=()=>answerQuiz(i,b);opts.appendChild(b)});
+ document.getElementById("quizScore").textContent=`目前答對 ${quizScore} 題`;
+}
+function answerQuiz(i,button){
+ if(answered)return;answered=true;const q=questions[quizIndex];
+ [...document.querySelectorAll(".quiz-option")].forEach((b,j)=>{b.disabled=true;if(j===q.a)b.classList.add("correct");if(j===i&&i!==q.a)b.classList.add("wrong")});
+ if(i===q.a)quizScore++;
+ const fb=document.getElementById("quizFeedback");fb.style.display="block";fb.innerHTML=`<b>${i===q.a?"回答正確！":"再記住這個觀念"}</b><br>${q.e}`;
+ document.getElementById("quizScore").textContent=`目前答對 ${quizScore} 題`;
+ document.getElementById("nextQuestion").disabled=false;
+}
+document.getElementById("nextQuestion").addEventListener("click",()=>{
+ if(!answered)return;
+ if(quizIndex===questions.length-1){
+  const pct=Math.round(quizScore/questions.length*100);
+  document.getElementById("quizCard").innerHTML=`<div style="text-align:center;padding:25px"><div style="font-size:48px">🏁</div><div class="eyebrow">QUIZ COMPLETED</div><h2>測驗完成！</h2><div class="stat" style="color:var(--green)">${quizScore} / ${questions.length}</div><p>正確率 ${pct}%</p><div class="progress-track" style="max-width:320px;margin:15px auto"><span style="width:${pct}%"></span></div><p class="muted">${pct>=80?"很棒！你已掌握大部分 Git 基礎觀念。":"建議回到教學章節複習，再挑戰一次。"}</p><button class="btn primary" id="retryQuiz">重新測驗</button></div>`;
+  document.getElementById("retryQuiz").onclick=()=>{quizIndex=0;quizScore=0;document.getElementById("quizCard").innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px"><span class="pill">GIT FUNDAMENTALS</span><span class="muted small" id="quizCount"></span></div><div class="progress-track" style="margin:16px 0"><span id="quizProgress"></span></div><h2 id="quizQuestion"></h2><div id="quizOptions"></div><div id="quizFeedback" class="callout" style="display:none;margin-top:14px"></div><div style="display:flex;justify-content:space-between;margin-top:18px"><span class="muted small" id="quizScore"></span><button class="btn primary" id="nextQuestion" disabled>下一題 →</button></div>`;document.getElementById("nextQuestion").addEventListener("click",()=>{if(!answered)return;if(quizIndex===questions.length-1){quizIndex=0;quizScore=0;renderQuiz()}else{quizIndex++;renderQuiz()}});renderQuiz()};
+ }else{quizIndex++;renderQuiz()}
+});
+renderQuiz();
+
+/* # 22. INITIALIZATION */
+document.addEventListener("DOMContentLoaded",()=>{updateProgress();renderRepo();});
 </script>
+</body>
+</html>
